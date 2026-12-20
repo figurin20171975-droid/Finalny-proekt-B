@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Мастерская «Паяльник» — черновик заявки</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <p class="brand-mark">Мастерская</p>
+      <h1>«Паяльник»</h1>
+      <p class="tagline">Ремонт ноутбуков и электроники. Выберите услугу и соберите черновик заявки.</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="card" aria-labelledby="cabinet-title">
+      <h2 id="cabinet-title">Личный кабинет</h2>
+
+      <p class="status" id="cabinet-loading">Проверяем, выполнен ли вход…</p>
+      <p class="status error" id="server-off" hidden>Сервер не запущен: вход, регистрация и отправка недоступны. Откройте портал через «Запустить.cmd».</p>
+
+      <div id="auth" hidden>
+        <div class="tabs">
+          <button type="button" class="tab" id="login-tab" role="tab" aria-selected="true" aria-controls="login-form">Вход</button>
+          <button type="button" class="tab" id="register-tab" role="tab" aria-selected="false" aria-controls="register-form">Регистрация</button>
+        </div>
+
+        <form id="login-form" class="auth-form" role="tabpanel" aria-labelledby="login-tab" method="post" action="/api/login" novalidate>
+          <div class="field">
+            <label for="login">Логин</label>
+            <input
+              id="login"
+              name="login"
+              type="text"
+              autocomplete="username"
+              autocapitalize="off"
+              spellcheck="false"
+            >
+          </div>
+
+          <div class="field">
+            <label for="password">Пароль</label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              aria-describedby="login-status"
+            >
+          </div>
+
+          <p class="status" id="login-status" role="status" aria-live="polite"></p>
+
+          <button type="submit" class="btn" id="login-button">Войти</button>
+        </form>
+
+        <form id="register-form" class="auth-form" role="tabpanel" aria-labelledby="register-tab" method="post" action="/api/register" novalidate hidden>
+          <p class="hint">Логин — 3–20 символов: латинские буквы, цифры, «_» и «-». Пароль — не меньше 6 символов.</p>
+
+          <div class="field">
+            <label for="register-login">Логин</label>
+            <input
+              id="register-login"
+              name="login"
+              type="text"
+              autocomplete="username"
+              autocapitalize="off"
+              spellcheck="false"
+            >
+          </div>
+
+          <div class="field">
+            <label for="register-password">Пароль</label>
+            <input
+              id="register-password"
+              name="password"
+              type="password"
+              autocomplete="new-password"
+            >
+          </div>
+
+          <div class="field">
+            <label for="register-password-2">Повторите пароль</label>
+            <input
+              id="register-password-2"
+              name="password-2"
+              type="password"
+              autocomplete="new-password"
+              aria-describedby="register-status"
+            >
+          </div>
+
+          <p class="status" id="register-status" role="status" aria-live="polite"></p>
+
+          <button type="submit" class="btn" id="register-button">Зарегистрироваться</button>
+        </form>
+      </div>
+
+      <div id="account" hidden>
+        <p class="account-line">Вы вошли как <strong id="account-name"></strong><span class="account-role" id="account-role"></span></p>
+        <button type="button" class="btn btn-secondary btn-inline" id="logout-button">Выйти</button>
+        <p class="status" id="account-status" role="status" aria-live="polite"></p>
+
+        <details class="password-box">
+          <summary>Сменить пароль</summary>
+          <form id="password-form" method="post" action="/api/password" novalidate>
+            <div class="field">
+              <label for="old-password">Текущий пароль</label>
+              <input
+                id="old-password"
+                name="oldPassword"
+                type="password"
+                autocomplete="current-password"
+              >
+            </div>
+
+            <div class="field">
+              <label for="new-password">Новый пароль</label>
+              <input
+                id="new-password"
+                name="newPassword"
+                type="password"
+                autocomplete="new-password"
+              >
+            </div>
+
+            <div class="field">
+              <label for="new-password-2">Повторите новый пароль</label>
+              <input
+                id="new-password-2"
+                name="newPassword-2"
+                type="password"
+                autocomplete="new-password"
+                aria-describedby="password-status"
+              >
+            </div>
+
+            <p class="status" id="password-status" role="status" aria-live="polite"></p>
+
+            <button type="submit" class="btn" id="password-button">Сменить пароль</button>
+          </form>
+        </details>
+      </div>
+    </section>
+
+    <section class="card" id="draft-form-card" aria-labelledby="form-title">
+      <h2 id="form-title">Черновик заявки</h2>
+      <p class="lead">Выберите услугу и укажите контакт. Чтобы отправить заявку в мастерскую, войдите в личный кабинет.</p>
+
+      <form id="draft-form" novalidate>
+        <fieldset class="services" aria-describedby="services-hint">
+          <legend>Услуга</legend>
+          <p id="services-hint" class="hint">Выберите одну услугу. Цена фиксированная.</p>
+
+          <div class="service-list" id="service-list">
+            <label class="service">
+              <input type="radio" name="service" value="diagnostics">
+              <span class="service-body">
+                <span class="service-name">Диагностика</span>
+                <span class="service-price">900 ₽</span>
+              </span>
+            </label>
+
+            <label class="service">
+              <input type="radio" name="service" value="laptop-cleanup">
+              <span class="service-body">
+                <span class="service-name">Чистка ноутбука</span>
+                <span class="service-price">1 500 ₽</span>
+              </span>
+            </label>
+
+            <label class="service">
+              <input type="radio" name="service" value="software-reinstall">
+              <span class="service-body">
+                <span class="service-name">Переустановка ПО</span>
+                <span class="service-price">1 000 ₽</span>
+              </span>
+            </label>
+
+            <label class="service">
+              <input type="radio" name="service" value="battery-replacement">
+              <span class="service-body">
+                <span class="service-name">Замена батареи</span>
+                <span class="service-price">2 200 ₽</span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <p class="current-price" id="current-price" aria-live="polite">
+          <span class="current-price-label">Актуальная цена:</span>
+          <span class="current-price-value" id="current-price-value">услуга не выбрана</span>
+        </p>
+
+        <div class="field">
+          <label for="contact">Контакт</label>
+          <input
+            id="contact"
+            name="contact"
+            type="text"
+            autocomplete="email"
+            placeholder="Телефон или e-mail"
+            aria-describedby="contact-hint contact-status"
+          >
+          <p class="hint" id="contact-hint">Например: +7 900 000-00-00 или master@example.ru</p>
+          <p class="status" id="contact-status" role="status" aria-live="polite"></p>
+        </div>
+
+        <button type="submit" class="btn" id="build-button">Собрать черновик</button>
+      </form>
+    </section>
+
+    <section class="card draft-card" id="draft-card" aria-labelledby="draft-title">
+      <h2 id="draft-title">Готовый черновик</h2>
+      <div id="draft" class="draft" aria-live="polite">
+        <p class="draft-empty" id="draft-empty">Черновик пока не собран.</p>
+      </div>
+      <div class="send-block" id="send-block" hidden>
+        <button type="button" class="btn" id="send-button">Отправить в мастерскую</button>
+      </div>
+      <p class="status" id="send-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="card" id="my-requests-card" aria-labelledby="my-requests-title" hidden>
+      <div class="card-head">
+        <h2 id="my-requests-title">Мои заявки</h2>
+        <button type="button" class="btn btn-secondary btn-inline" id="refresh-my-button">Обновить</button>
+      </div>
+      <p class="hint">Статус заявки меняет оператор мастерской.</p>
+      <p class="status" id="my-requests-status" role="status" aria-live="polite"></p>
+      <div id="my-requests" class="requests"></div>
+    </section>
+
+    <section class="card" id="all-requests-card" aria-labelledby="all-requests-title" hidden>
+      <div class="card-head">
+        <h2 id="all-requests-title">Все заявки</h2>
+        <button type="button" class="btn btn-secondary btn-inline" id="refresh-all-button">Обновить</button>
+      </div>
+      <p class="hint">Вы вошли как оператор: видите заявки всех клиентов и можете менять их статус.</p>
+      <p class="status" id="all-requests-status" role="status" aria-live="polite"></p>
+      <div id="all-requests" class="requests"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Мастерская «Паяльник» · учебный пример · публикация и оплата вне этой версии.</p>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

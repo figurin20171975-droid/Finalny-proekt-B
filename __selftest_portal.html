@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><meta charset="utf-8"><title>selftest portal</title><link rel="stylesheet" href="styles.css"></head>
+<body>
+<pre id="results">pending</pre>
+<iframe id="frame" src="index.html" width="900" height="1200"></iframe>
+<script>
+// Автотест портала. Создаёт учебных пользователей, поэтому открывать его нужно только
+// у сервера с базой в памяти:  py server.py --db :memory: --port 8001 --no-browser
+var out = [];
+var finished = false;
+var onLoad = null;
+var w = null;
+var d = null;
+var userA = "st" + Date.now().toString(36);
+var passA = "secret-123";
+var userB = "st" + (Date.now() + 1).toString(36);
+
+function log(name, ok, info) {
+  out.push((ok ? "PASS" : "FAIL") + " | " + name + (info ? " | " + info : ""));
+}
+function finish() {
+  if (finished) { return; }
+  finished = true;
+  document.getElementById("results").textContent = out.join("\n");
+}
+// Ждёт условия, опрашивая каждые 20 мс. Лимит большой: общий предел задаёт браузер.
+function waitFor(test, done) {
+  var tries = 0;
+  (function tick() {
+    if (test()) { done(true); return; }
+    tries += 1;
+    if (tries > 100000) { done(false); return; }
+    setTimeout(tick, 20);
+  })();
+}
+function id(name) { return d.getElementById(name); }
+function setValue(input, value) {
+  input.value = value;
+  input.dispatchEvent(new w.Event("input", { bubbles: true }));
+}
+function submit(formNode) {
+  formNode.dispatchEvent(new w.Event("submit", { bubbles: true, cancelable: true }));
+}
+function norm(s) { return s.replace(/[\s\u00A0]+/g, " ").trim(); }
+function isType(node, type) { return node.className.indexOf(type) !== -1; }
+function hasError(node) { return isType(node, "error") && node.textContent.length > 0; }
+function myRequestCards() { return d.querySelectorAll("#my-requests .request"); }
+
+var frame = document.getElementById("frame");
+frame.addEventListener("load", function () {
+  w = this.contentWindow;
+  d = this.contentDocument;
+  if (onLoad) {
+    var handler = onLoad;
+    onLoad = null;
+    handler();
+  }
+});
+
+function afterPageCheck(next) {
+  waitFor(function () { return id("cabinet-loading").hidden; }, function (ready) {
+    if (!ready) { log("page: сервер ответил на /api/me", false); finish(); return; }
+    next();
+  });
+}
+
+function start() {
+  if (w.location.protocol === "file:") {
+    log("portal: страница открыта без сервера", false, "нужен адрес http://127.0.0.1:<порт>/__selftest_portal.html");
+    finish();
+    return;
+  }
+  afterPageCheck(function () {
+    log("start: сервер ответил на /api/me", true);
+    log("start: без входа показана форма входа",
+        id("auth").hidden === false && id("login-form").hidden === false && id("account").hidden === true);
+    log("start: блок заявок скрыт", id("my-requests-card").hidden === true && id("all-requests-card").hidden === true);
+    wrongLogin();
+  });
+}
+
+function wrongLogin() {
+  setValue(id("login"), "nobody-" + Date.now().toString(36));
+  setValue(id("password"), "wrong-password");
+  submit(id("login-form"));
+  log("pending: кнопка «Войти» заблокирована на время запроса", id("login-button").disabled === true);
+  waitFor(function () { return id("login-button").disabled === false; }, function (done) {
+    log("wrong login: ошибка показана рядом с формой", done && hasError(id("login-status")), norm(id("login-status").textContent));
+    log("wrong login: осталась форма входа", id("auth").hidden === false && id("account").hidden === true);
+    log("wrong login: поле пароля очищено", id("password").value === "");
+    registerUserA();
+  });
+}
+
+function registerUserA() {
+  id("register-tab").click();
+  log("register: открывается вкладка регистрации", id("register-form").hidden === false && id("login-form").hidden === true);
+  setValue(id("register-login"), userA);
+  setValue(id("register-password"), passA);
+  setValue(id("register-password-2"), passA + "x");
+  submit(id("register-form"));
+  log("register: несовпадение паролей ловится без запроса",
+      hasError(id("register-status")) && id("register-button").disabled === false, norm(id("register-status").textContent));
+  setValue(id("register-password-2"), passA);
+  submit(id("register-form"));
+  log("pending: кнопка регистрации заблокирована на время запроса", id("register-button").disabled === true);
+  waitFor(function () { return id("account").hidden === false; }, function (done) {
+    log("register: после регистрации выполнен вход", done, userA);
+    log("register: показано имя пользователя и кнопка «Выйти»",
+        id("account-name").textContent === userA && id("logout-button") !== null && id("auth").hidden === true, id("account-name").textContent);
+    log("register: поля пароля очищены", id("register-password").value === "" && id("register-password-2").value === "");
+    log("cabinet: у клиента открыт «Мои заявки», чужого блока нет",
+        id("my-requests-card").hidden === false && id("all-requests-card").hidden === true);
+    sendRequest();
+  });
+}
+
+function sendRequest() {
+  d.querySelector('input[name="service"][value="laptop-cleanup"]').click();
+  setValue(id("contact"), "<img src=x onerror=window.__xss=1>");
+  submit(id("draft-form"));
+  log("send: после сборки черновика есть кнопка «Отправить»", id("send-block").hidden === false);
+  id("send-button").click();
+  waitFor(function () { return myRequestCards().length === 1 && id("send-button").disabled === false; }, function (done) {
+    var card = d.querySelector("#my-requests .request");
+    var text = card ? norm(card.textContent) : "";
+    log("send: заявка появилась в «Мои заявки»", done, "cards=" + myRequestCards().length);
+    log("send: статус «Новая» виден клиенту", text.indexOf("Новая") !== -1, text);
+    log("send: услуга, цена и контакт совпадают",
+        text.indexOf("Чистка ноутбука") !== -1 && text.indexOf("1 500 ₽") !== -1
+        && text.indexOf("<img src=x onerror=window.__xss=1>") !== -1, text);
+    log("xss: контакт выведен текстом, а не разметкой", card !== null && card.querySelector("img") === null && !w.__xss);
+    log("send: черновик очищен после отправки", d.querySelectorAll("#draft .draft-row").length === 0 && id("send-block").hidden === true);
+    log("send: показано сообщение об отправке", isType(id("send-status"), "ok"), norm(id("send-status").textContent));
+    layout();
+  });
+}
+
+function layout() {
+  var wide = d.documentElement.scrollWidth;
+  log("wide: no horizontal overflow", wide <= w.innerWidth, "scrollWidth=" + wide + " innerWidth=" + w.innerWidth);
+  frame.width = 360;
+  var narrow = d.documentElement.scrollWidth;
+  log("narrow 360: no horizontal overflow", narrow <= 360, "scrollWidth=" + narrow);
+  frame.width = 900;
+  reloadWithSession();
+}
+
+function reloadWithSession() {
+  onLoad = function () {
+    afterPageCheck(function () {
+      log("reload: сеанс восстановлен по /api/me", id("account").hidden === false && id("account-name").textContent === userA, id("account-name").textContent);
+      waitFor(function () { return myRequestCards().length === 1; }, function (done) {
+        log("reload: список заявок подгружен заново", done);
+        log("storage: в localStorage/sessionStorage ничего не сохраняется",
+            w.localStorage.length === 0 && w.sessionStorage.length === 0,
+            "localStorage=" + w.localStorage.length + " sessionStorage=" + w.sessionStorage.length);
+        logout();
+      });
+    });
+  };
+  w.location.reload();
+}
+
+function logout() {
+  id("logout-button").click();
+  waitFor(function () { return id("auth").hidden === false; }, function (done) {
+    log("logout: снова показана форма входа", done && id("account").hidden === true);
+    log("logout: список заявок скрыт и очищен", id("my-requests-card").hidden === true && myRequestCards().length === 0);
+    onLoad = function () {
+      afterPageCheck(function () {
+        log("logout: после обновления страницы вход не восстановлен", id("auth").hidden === false && id("account").hidden === true);
+        loginAgain();
+      });
+    };
+    w.location.reload();
+  });
+}
+
+function loginAgain() {
+  setValue(id("login"), userA);
+  setValue(id("password"), "not-the-password");
+  submit(id("login-form"));
+  waitFor(function () { return id("login-button").disabled === false; }, function () {
+    log("login: неверный пароль не входит", id("auth").hidden === false && hasError(id("login-status")));
+    setValue(id("password"), passA);
+    submit(id("login-form"));
+    waitFor(function () { return id("account").hidden === false; }, function (done) {
+      log("login: верный пароль входит", done);
+      changePassword();
+    });
+  });
+}
+
+function changePassword() {
+  d.querySelector("details.password-box").open = true;
+  setValue(id("old-password"), "wrong-old-pass");
+  setValue(id("new-password"), "newpass-456");
+  setValue(id("new-password-2"), "newpass-456");
+  submit(id("password-form"));
+  waitFor(function () { return id("password-button").disabled === false; }, function () {
+    log("password: неверный текущий пароль даёт ошибку", hasError(id("password-status")), norm(id("password-status").textContent));
+    setValue(id("old-password"), passA);
+    setValue(id("new-password"), "newpass-456");
+    setValue(id("new-password-2"), "newpass-456");
+    submit(id("password-form"));
+    waitFor(function () { return id("password-button").disabled === false && id("password-status").textContent !== "Сохраняем…"; }, function () {
+      log("password: пароль сменён", isType(id("password-status"), "ok"), norm(id("password-status").textContent));
+      log("password: поля паролей очищены",
+          id("old-password").value === "" && id("new-password").value === "" && id("new-password-2").value === "");
+      registerUserB();
+    });
+  });
+}
+
+function registerUserB() {
+  id("logout-button").click();
+  waitFor(function () { return id("auth").hidden === false; }, function () {
+    id("register-tab").click();
+    setValue(id("register-login"), userB);
+    setValue(id("register-password"), "secret-789");
+    setValue(id("register-password-2"), "secret-789");
+    submit(id("register-form"));
+    waitFor(function () { return id("account").hidden === false && d.querySelector("#my-requests .draft-empty") !== null; }, function (done) {
+      log("isolation: второй пользователь не видит чужих заявок", done && myRequestCards().length === 0, norm(id("my-requests").textContent));
+      log("isolation: у второго пользователя своё имя", id("account-name").textContent === userB, id("account-name").textContent);
+      finish();
+    });
+  });
+}
+
+// Скрипт выполняется раньше загрузки рамки, поэтому начало — по её событию load.
+frame.addEventListener("load", start, { once: true });
+</script>
+</body>
+</html>

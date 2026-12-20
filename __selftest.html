@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><meta charset="utf-8"><title>selftest</title><link rel="stylesheet" href="styles.css"></head>
+<body>
+<pre id="results">pending</pre>
+<iframe id="frame" src="index.html" width="900" height="1200"></iframe>
+<script>
+var out = [];
+var started = false;
+function log(name, ok, info) {
+  out.push((ok ? "PASS" : "FAIL") + " | " + name + (info ? " | " + info : ""));
+}
+document.getElementById("frame").addEventListener("load", function () {
+  if (started) { return; }
+  started = true;
+  var w = this.contentWindow;
+  var d = this.contentDocument;
+  var form = d.getElementById("draft-form");
+  var contact = d.getElementById("contact");
+  var status = d.getElementById("contact-status");
+  var price = d.getElementById("current-price-value");
+  var draft = d.getElementById("draft");
+  var frameEl = document.getElementById("frame");
+  function radios(v) { return d.querySelector('input[name="service"][value="' + v + '"]'); }
+  function submit() {
+    form.dispatchEvent(new w.Event("submit", { bubbles: true, cancelable: true }));
+  }
+  function typeContact(v) {
+    contact.value = v;
+    contact.dispatchEvent(new w.Event("input", { bubbles: true }));
+  }
+  function norm(s) { return s.replace(/[\s\u00A0]+/g, " ").trim(); }
+  function draftText() { return norm(draft.textContent); }
+  function draftRows() { return draft.querySelectorAll(".draft-row").length; }
+
+  log("start: no draft", draftRows() === 0, "rows=" + draftRows());
+  log("start: price placeholder", price.textContent === "услуга не выбрана", price.textContent);
+
+  submit();
+  log("empty form: error shown", status.className.indexOf("error") !== -1 && status.textContent.length > 0, status.textContent);
+  log("empty form: no draft", draftRows() === 0, "rows=" + draftRows());
+
+  radios("laptop-cleanup").click();
+  log("select cleanup: price 1500", norm(price.textContent) === "Чистка ноутбука — 1 500 ₽", norm(price.textContent));
+
+  typeContact("  test@example.ru  ");
+  submit();
+  log("cleanup draft: rows=3", draftRows() === 3, "rows=" + draftRows());
+  log("cleanup draft: price", draftText().indexOf("1 500 ₽") !== -1, draftText());
+  log("cleanup draft: contact trimmed", draftText().indexOf("test@example.ru") !== -1 && draftText().indexOf("test@example.ru  ") === -1, draftText());
+
+  radios("diagnostics").click();
+  log("switch service: draft cleared", draftRows() === 0, "rows=" + draftRows());
+  log("switch service: status explains reset", status.textContent.indexOf("заново") !== -1, status.textContent);
+  log("switch service: price 900", price.textContent === "Диагностика — 900 ₽", price.textContent);
+
+  submit();
+  log("resubmit: draft 900", draftRows() === 3 && draftText().indexOf("900 ₽") !== -1, draftText());
+
+  typeContact("+7 900 111-22-33");
+  log("contact edit: draft cleared", draftRows() === 0, "rows=" + draftRows());
+
+  typeContact("   ");
+  submit();
+  log("whitespace contact: blocked", draftRows() === 0 && status.className.indexOf("error") !== -1, status.textContent);
+
+  radios("battery-replacement").click();
+  log("battery: price 2200", norm(price.textContent) === "Замена батареи — 2 200 ₽", norm(price.textContent));
+
+  radios("software-reinstall").click();
+  log("reinstall: price 1000", norm(price.textContent) === "Переустановка ПО — 1 000 ₽", norm(price.textContent));
+
+  out.push("storage: localStorage=" + w.localStorage.length + " sessionStorage=" + w.sessionStorage.length);
+
+  var docW = d.documentElement.scrollWidth;
+  log("wide: no horizontal overflow", docW <= w.innerWidth, "scrollWidth=" + docW + " innerWidth=" + w.innerWidth);
+
+  frameEl.width = 360;
+  var narrowW = d.documentElement.scrollWidth;
+  var cols = w.getComputedStyle(d.querySelector(".service-list")).gridTemplateColumns;
+  log("narrow 360: no horizontal overflow", narrowW <= 360, "scrollWidth=" + narrowW);
+  log("narrow 360: single column services", cols.split(" ").length === 1, "columns=" + cols);
+  var btnW = Math.round(d.getElementById("build-button").getBoundingClientRect().width);
+  var formW = Math.round(d.getElementById("draft-form").getBoundingClientRect().width);
+  log("narrow 360: button full width", btnW === formW, "btn=" + btnW + " form=" + formW);
+  frameEl.width = 900;
+
+  typeContact("reload@example.ru");
+  submit();
+  var frame = document.getElementById("frame");
+  frame.addEventListener("load", function () {
+    var d2 = this.contentDocument;
+    var rows = d2.querySelectorAll(".draft-row").length;
+    log("after reload: draft gone", rows === 0, "rows=" + rows);
+    document.getElementById("results").textContent = out.join("\n");
+  });
+  w.location.reload();
+});
+</script>
+</body>
+</html>

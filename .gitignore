@@ -1,0 +1,35 @@
+# Служебные файлы Windows, macOS и редакторов
+Thumbs.db
+Desktop.ini
+.DS_Store
+~$*
+*.swp
+
+# База SQLite: создаётся сервером при работе, в репозиторий не входит
+data/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+
+# Отчёты (например, VERSIONS.txt)
+reports/
+
+# Настоящие секреты. Образец .env.example остаётся в репозитории
+.env
+.env.*
+!.env.example
+
+# Копии, резервные и временные файлы
+* - копия*
+* - Copy*
+*.bak
+*.orig
+*.rej
+*.tmp
+
+# Кэш Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.cache/
