@@ -736,10 +736,11 @@ def run_selftest():
     status, payload, headers = anon.call("GET", "/__selftest.html")
     with open(os.path.join(ROOT, "__selftest.html"), "rb") as handle:
         test_script = re.search(rb"<script(?:\s[^>]*)?>(.*?)</script>", handle.read(), re.DOTALL).group(1)
+    lf_script = test_script.replace(b"\r\n", b"\n")
     expect("static: __selftest.html отдаётся, inline-скрипт разрешён по хэшу (и с концами строк CRLF)",
            status == 200
            and "'sha256-" + inline_script_digest(test_script) + "'" in headers.get("Content-Security-Policy", "")
-           and inline_script_digest(test_script.replace(b"\n", b"\r\n")) == inline_script_digest(test_script),
+           and inline_script_digest(lf_script.replace(b"\n", b"\r\n")) == inline_script_digest(lf_script),
            status)
     status, payload, headers = anon.call("GET", "/index.html")
     expect("static: CSP index.html не разрешает inline-скрипты",
