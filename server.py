@@ -129,6 +129,14 @@ def token_hash(token):
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+def inline_script_digest(script):
+    """Хэш для CSP 'sha256-…'. Браузер перед выполнением приводит концы строк скрипта
+    к \\n, как требует HTML, поэтому хэш считаем от такого же текста: иначе страница
+    из копии репозитория с концами строк CRLF будет заблокирована."""
+    text = script.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+    return base64.b64encode(hashlib.sha256(text).digest()).decode("ascii")
+
+
 def hash_password(password, salt=None):
     """Соль + PBKDF2-HMAC-SHA256. В открытом виде пароль нигде не хранится."""
     if salt is None:
@@ -386,8 +394,7 @@ class PortalServer(ThreadingHTTPServer):
             inline = ""
             for match in re.finditer(rb"<script(?:\s[^>]*)?>(.*?)</script>", html, re.DOTALL):
                 if match.group(1).strip():
-                    digest = base64.b64encode(hashlib.sha256(match.group(1)).digest()).decode("ascii")
-                    inline += " 'sha256-" + digest + "'"
+                    inline += " 'sha256-" + inline_script_digest(match.group(1)) + "'"
             self.csp[html_name] = policy.replace("{inline}", inline)
         return self.csp[html_name]
 
@@ -727,8 +734,13 @@ def run_selftest():
     status, payload, headers = anon.call("GET", "/styles.css")
     expect("static: styles.css отдаётся", status == 200, status)
     status, payload, headers = anon.call("GET", "/__selftest.html")
-    expect("static: __selftest.html отдаётся, inline-скрипт разрешён по хэшу",
-           status == 200 and "sha256-" in headers.get("Content-Security-Policy", ""), status)
+    with open(os.path.join(ROOT, "__selftest.html"), "rb") as handle:
+        test_script = re.search(rb"<script(?:\s[^>]*)?>(.*?)</script>", handle.read(), re.DOTALL).group(1)
+    expect("static: __selftest.html отдаётся, inline-скрипт разрешён по хэшу (и с концами строк CRLF)",
+           status == 200
+           and "'sha256-" + inline_script_digest(test_script) + "'" in headers.get("Content-Security-Policy", "")
+           and inline_script_digest(test_script.replace(b"\n", b"\r\n")) == inline_script_digest(test_script),
+           status)
     status, payload, headers = anon.call("GET", "/index.html")
     expect("static: CSP index.html не разрешает inline-скрипты",
            status == 200 and "sha256-" not in headers.get("Content-Security-Policy", ""), headers.get("Content-Security-Policy"))
