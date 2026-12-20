@@ -9,6 +9,10 @@
     py server.py --db :memory: --port 8001 --no-browser
                                             тестовый запуск без записи базы на диск
     py server.py --reset-operator-password  задать оператору новый пароль
+
+В Docker Compose сервер слушает 0.0.0.0 (--host), а наружу порт открыт только на 127.0.0.1.
+Для первого запуска без консоли пароль оператора задаёт переменная окружения
+PORTAL_OPERATOR_PASSWORD.
 """
 
 import argparse
@@ -53,6 +57,8 @@ INVISIBLE_CONTACT_CHARS = "\u200b\u200c\u200d\ufeff"
 ROLE_USER = "user"
 ROLE_OPERATOR = "operator"
 OPERATOR_LOGIN = "operator"
+# Без консоли (контейнер Docker) пароль оператора для первого запуска приходит этой переменной.
+OPERATOR_PASSWORD_ENV = "PORTAL_OPERATOR_PASSWORD"
 STATUS_NEW = "Новая"
 OPERATOR_STATUSES = ("Принята", "Ожидает", "Выполнена")
 
@@ -957,6 +963,7 @@ def wait_before_close():
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Сервер учебного клиентского портала «Паяльник»")
+    parser.add_argument("--host", default=HOST, help="адрес для подключений (по умолчанию 127.0.0.1; в Docker — 0.0.0.0)")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="порт (по умолчанию 8000)")
     parser.add_argument("--db", default=DEFAULT_DB, help="путь к базе SQLite или :memory:")
     parser.add_argument("--no-browser", action="store_true", help="не открывать браузер")
@@ -987,7 +994,7 @@ def run(args):
         return reset_operator_password(db)
 
     try:
-        server = PortalServer((HOST, args.port), PortalHandler)
+        server = PortalServer((args.host, args.port), PortalHandler)
     except OSError:
         print("Порт {} занят. Возможно, портал уже запущен — откройте его в браузере.".format(args.port))
         print("Если нет — закройте программу, которая занимает этот порт, и запустите снова.")
@@ -999,7 +1006,13 @@ def run(args):
         print("Это первый запуск сервера.")
         print("Придумайте пароль оператора (логин operator). Он сохранится в базе;")
         print("поменять его можно будет в личном кабинете оператора.")
-        db.ensure_operator(read_new_password("Пароль оператора"))
+        # Без консоли (контейнер Docker) пароль можно передать переменной окружения.
+        preset = os.environ.get(OPERATOR_PASSWORD_ENV, "")
+        if MIN_PASSWORD <= len(preset) <= MAX_PASSWORD:
+            print("Пароль оператора взят из переменной окружения " + OPERATOR_PASSWORD_ENV + ".")
+            db.ensure_operator(preset)
+        else:
+            db.ensure_operator(read_new_password("Пароль оператора"))
         operator_note = "пароль задан сейчас, при первом запуске"
     else:
         operator_note = "пароль задан при первом запуске и хранится в базе"
@@ -1037,6 +1050,9 @@ def main():
         return run(args)
     except EOFError:
         print("\nПароль не введён — запуск отменён.")
+        if not console_attached():
+            print("Без консоли задайте пароль оператора переменной окружения " + OPERATOR_PASSWORD_ENV
+                  + " (не меньше " + str(MIN_PASSWORD) + " символов) и запустите снова.")
         wait_before_close()
         return 2
     except KeyboardInterrupt:

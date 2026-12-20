@@ -1,0 +1,31 @@
+# Мастерская «Паяльник» — локальный запуск портала в Docker Compose.
+#
+#   docker compose up -d --build   собрать образ и запустить портал
+#   docker compose ps              состояние (healthy — портал отвечает)
+#   docker compose logs -f         сообщения сервера
+#   docker compose down            остановить; база остаётся в томе portal-data
+#
+# Адрес портала: http://127.0.0.1:8000 — только на этом компьютере.
+name: payalnik
+
+services:
+  portal:
+    build: .
+    image: payalnik-portal:local
+    # tini пересылает серверу сигнал остановки, чтобы docker stop не ждал 10 секунд
+    init: true
+    ports:
+      # Порт снаружи и внутри одинаковый: сервер сверяет заголовки Host и Origin
+      # со своим портом. Если 8000 занят, поменяйте оба числа и CMD в Dockerfile.
+      - "127.0.0.1:8000:8000"
+    environment:
+      # Пароль оператора (логин operator) нужен, только когда база пустая — при первом
+      # запуске. Compose берёт значение из файла .env (образец — .env.example).
+      PORTAL_OPERATOR_PASSWORD: ${PORTAL_OPERATOR_PASSWORD:-}
+    volumes:
+      - portal-data:/app/data
+
+volumes:
+  # Именованный том: база SQLite переживает пересборку и перезапуск контейнера.
+  # Удалить базу вместе с томом: docker compose down -v
+  portal-data:

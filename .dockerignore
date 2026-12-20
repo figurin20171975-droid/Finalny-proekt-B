@@ -1,0 +1,9 @@
+# В образ попадают только файлы портала, перечисленные в COPY (Dockerfile).
+# Всё остальное — база, .env, документация, Git и служебные папки — в сборку не входит.
+*
+!index.html
+!styles.css
+!script.js
+!__selftest.html
+!__selftest_portal.html
+!server.py
