@@ -216,7 +216,7 @@ docker rm -f payalnik-test
 
 Пароль `any-pass-1` здесь — учебный: он нужен только, чтобы тестовый сервер с базой в памяти смог стартовать, и никуда не сохраняется.
 
-Фактический результат на 20.12.2026: `__selftest.html` — **21/21 PASS** в headless Chrome и **21/21 PASS** в headless Edge; `py server.py --selftest` — **70/70 PASS**; `__selftest_portal.html` — **36/36 PASS** в headless Chrome и **36/36 PASS** в headless Edge. Те же проверки против контейнеров Docker: `--selftest` внутри образа — **70/70 PASS**, `__selftest.html` из контейнера — **21/21 PASS** в Chrome и Edge, `__selftest_portal.html` из контейнера с базой в памяти — **36/36 PASS** в Chrome и Edge. Подробности — в `ACCEPTANCE.md`.
+Фактический результат на 20.12.2026: `__selftest.html` — **21/21 PASS** в headless Chrome и **21/21 PASS** в headless Edge; `py server.py --selftest` — **70/70 PASS**; `__selftest_portal.html` — **36/36 PASS** в headless Chrome и **36/36 PASS** в headless Edge. Те же проверки против контейнеров Docker: `--selftest` внутри образа — **70/70 PASS**, `__selftest.html` из контейнера — **21/21 PASS** в Chrome и Edge, `__selftest_portal.html` из контейнера с базой в памяти — **36/36 PASS** в Chrome и Edge. Проверка опубликованного репозитория 21.12.2026: анонимный клон с GitHub собран и запущен в Docker — те же **70/70**, **21/21** и **36/36** в Chrome и Edge. Подробности — в `ACCEPTANCE.md`.
 
 ### Протокол приёмки
 
